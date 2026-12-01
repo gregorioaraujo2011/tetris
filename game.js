@@ -120,3 +120,228 @@ function desenharBloco() {
 function carregarProximoBloco() {
   if (indiceAtual >= animaisDaPartida.length || vidas <= 0) {
     finalizarPartida();
+    return;
+  }
+
+  const animalAtual = animaisDaPartida[indiceAtual];
+  nomeAnimalEl.textContent = animalAtual.nome;
+  colunaAtual = Math.floor(Math.random() * 4);
+  posicaoY = 0;
+  acelerando = false;
+
+  atualizarPlacar();
+  desenharBloco();
+}
+
+// Verifica se o jogador acertou ou errou quando o bloco chega na base
+function verificarEncaixe() {
+  const animalAtual = animaisDaPartida[indiceAtual];
+  const grupoEscolhido = GRUPOS_COLUNAS[colunaAtual];
+
+  if (grupoEscolhido === animalAtual.grupo) {
+    pontos += 1;
+    caixaFeedback.className = "caixa-feedback acerto";
+    caixaFeedback.textContent = `Correto! ${animalAtual.explicacao}`;
+  } else {
+    vidas -= 1;
+    caixaFeedback.className = "caixa-feedback erro";
+    caixaFeedback.textContent = `Errou (${grupoEscolhido})! ${animalAtual.explicacao}`;
+  }
+
+  indiceAtual += 1;
+  atualizarPlacar();
+
+  if (vidas <= 0 || indiceAtual >= animaisDaPartida.length) {
+    finalizarPartida();
+  } else {
+    carregarProximoBloco();
+  }
+}
+
+// Loop principal de animação da queda do bloco
+function loopJogo(timestamp) {
+  if (!jogoRodando) return;
+
+  if (!ultimoQuadro) {
+    ultimoQuadro = timestamp;
+  }
+
+  const deltaSegundos = (timestamp - ultimoQuadro) / 1000;
+  ultimoQuadro = timestamp;
+
+  // A velocidade base aumenta a cada rodada para deixar o jogo mais difícil
+  const velocidadeBase = 52 + indiceAtual * 9;
+  const velocidadeAtual = acelerando ? 320 : velocidadeBase;
+
+  posicaoY += velocidadeAtual * deltaSegundos;
+
+  if (posicaoY >= LIMITE_QUEDA) {
+    posicaoY = LIMITE_QUEDA;
+    desenharBloco();
+    verificarEncaixe();
+  } else {
+    desenharBloco();
+  }
+
+  if (jogoRodando) {
+    idAnimacao = requestAnimationFrame(loopJogo);
+  }
+}
+
+// Inicia ou reinicia o jogo
+function iniciarPartida() {
+  animaisDaPartida = embaralharLista(LISTA_ANIMAIS);
+  indiceAtual = 0;
+  pontos = 0;
+  vidas = 2;
+  jogoRodando = true;
+  tempoInicio = Date.now();
+  ultimoQuadro = 0;
+
+  telaInicio.hidden = true;
+  telaFim.hidden = true;
+  caixaFeedback.className = "caixa-feedback";
+  caixaFeedback.textContent = "Mova o bloco para a coluna certa antes que ele toque a base!";
+
+  carregarProximoBloco();
+  notificarAlturaPortal();
+
+  if (idAnimacao) {
+    cancelAnimationFrame(idAnimacao);
+  }
+  idAnimacao = requestAnimationFrame(loopJogo);
+}
+
+// Encerra o jogo e envia o resultado ao portal
+function finalizarPartida() {
+  jogoRodando = false;
+  if (idAnimacao) {
+    cancelAnimationFrame(idAnimacao);
+  }
+
+  const tempoTotalMs = Date.now() - tempoInicio;
+  const venceu = vidas > 0 && pontos >= META_ACERTOS;
+
+  if (venceu) {
+    tituloFim.textContent = "Missão Concluída! 🏆";
+    resumoFim.textContent = `Parabéns! Você acertou ${pontos} de ${LISTA_ANIMAIS.length} animais.`;
+    detalheFim.textContent = "Você dominou a classificação dos vertebrados no modo difícil!";
+  } else if (vidas <= 0) {
+    tituloFim.textContent = "Sistema Sobrecarregado! 💥";
+    resumoFim.textContent = `Você perdeu suas 2 vidas com ${pontos} acertos.`;
+    detalheFim.textContent = `Para vencer a missão, você precisa de pelo menos ${META_ACERTOS} acertos. Tente novamente!`;
+  } else {
+    tituloFim.textContent = "Quase lá! 🔬";
+    resumoFim.textContent = `Você acertou ${pontos} de ${LISTA_ANIMAIS.length} animais.`;
+    detalheFim.textContent = `A meta mínima da missão era de ${META_ACERTOS} acertos. Revise as dicas e tente de novo!`;
+  }
+
+  telaFim.hidden = false;
+  notificarAlturaPortal();
+
+  // Contrato com o portal: informa término da partida e pontuação
+  window.parent.postMessage(
+    {
+      type: "vrgame:finish",
+      score: pontos,
+      maxScore: LISTA_ANIMAIS.length,
+      timeMs: tempoTotalMs,
+      detail: { jogo: "biotetris" }
+    },
+    "*"
+  );
+}
+
+// Movimenta o bloco uma coluna para a esquerda ou direita
+function moverHorizontal(direcao) {
+  if (!jogoRodando) return;
+  const novaColuna = colunaAtual + direcao;
+  if (novaColuna >= 0 && novaColuna <= 3) {
+    colunaAtual = novaColuna;
+    desenharBloco();
+  }
+}
+
+// Alterna entre tema escuro e tema claro
+function alternarTema(temaForcado) {
+  const atual = document.documentElement.getAttribute("data-theme");
+  const proximo = temaForcado || (atual === "light" ? "dark" : "light");
+  if (proximo === "light") {
+    document.documentElement.setAttribute("data-theme", "light");
+  } else {
+    document.documentElement.removeAttribute("data-theme");
+  }
+}
+
+// Envia a altura atual do documento para o portal ajustar o quadro
+function notificarAlturaPortal() {
+  const altura = document.documentElement.scrollHeight;
+  window.parent.postMessage({ type: "vrgame:resize", height: altura }, "*");
+}
+
+// Eventos dos botões da tela
+document.getElementById("botao-iniciar").addEventListener("click", iniciarPartida);
+document.getElementById("botao-reiniciar").addEventListener("click", iniciarPartida);
+document.getElementById("botao-tema").addEventListener("click", () => alternarTema());
+
+document.getElementById("btn-esquerda").addEventListener("click", () => moverHorizontal(-1));
+document.getElementById("btn-direita").addEventListener("click", () => moverHorizontal(1));
+
+const btnDescer = document.getElementById("btn-descer");
+btnDescer.addEventListener("pointerdown", () => {
+  if (jogoRodando) acelerando = true;
+});
+btnDescer.addEventListener("pointerup", () => {
+  acelerando = false;
+});
+btnDescer.addEventListener("pointerleave", () => {
+  acelerando = false;
+});
+
+// Controles pelo teclado (setas ou teclas A, D, S)
+window.addEventListener("keydown", (evento) => {
+  if (!jogoRodando) return;
+
+  if (evento.key === "ArrowLeft" || evento.key === "a" || evento.key === "A") {
+    evento.preventDefault();
+    moverHorizontal(-1);
+  } else if (evento.key === "ArrowRight" || evento.key === "d" || evento.key === "D") {
+    evento.preventDefault();
+    moverHorizontal(1);
+  } else if (evento.key === "ArrowDown" || evento.key === "s" || evento.key === "S") {
+    evento.preventDefault();
+    acelerando = true;
+  }
+});
+
+window.addEventListener("keyup", (evento) => {
+  if (evento.key === "ArrowDown" || evento.key === "s" || evento.key === "S") {
+    acelerando = false;
+  }
+});
+
+// Escuta mensagens enviadas pelo portal (tema e tela cheia)
+window.addEventListener("message", (evento) => {
+  const dados = evento.data;
+  if (!dados || typeof dados !== "object") return;
+
+  if (dados.type === "vrgame:theme" && (dados.theme === "light" || dados.theme === "dark")) {
+    alternarTema(dados.theme);
+  }
+
+  if (dados.type === "vrgame:fullscreen") {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }
+});
+
+// Notifica redimensionamento e avisa o portal que o jogo carregou
+window.addEventListener("resize", notificarAlturaPortal);
+
+window.addEventListener("load", () => {
+  notificarAlturaPortal();
+  window.parent.postMessage({ type: "vrgame:ready" }, "*");
+});
