@@ -60,10 +60,10 @@ const LISTA_ANIMAIS = [
 // Variáveis de estado da partida
 let animaisDaPartida = [];
 let indiceAtual = 0;
-let colunaAtual = 1; // Começa na segunda coluna (índice 1)
-let posicaoY = 0; // Distância em pixels do topo da arena
+let colunaAtual = 1;
+let posicaoY = 0;
 let pontos = 0;
-let vidas = 2; // Nível difícil: apenas 2 vidas
+let vidas = 2;
 let jogoRodando = false;
 let acelerando = false;
 let tempoInicio = 0;
@@ -75,7 +75,7 @@ const ALTURA_ARENA = 310;
 const ALTURA_BASE = 58;
 const ALTURA_BLOCO = 48;
 const LIMITE_QUEDA = ALTURA_ARENA - ALTURA_BASE - ALTURA_BLOCO;
-const META_ACERTOS = 7; // Precisa de pelo menos 7 de 10 para vencer
+const META_ACERTOS = 7;
 
 // Referências aos elementos da tela
 const telaInicio = document.getElementById("tela-inicio");
@@ -90,7 +90,6 @@ const tituloFim = document.getElementById("titulo-fim");
 const resumoFim = document.getElementById("resumo-fim");
 const detalheFim = document.getElementById("detalhe-fim");
 
-// Embaralha uma lista para cada partida ter uma ordem diferente
 function embaralharLista(listaOriginal) {
   const copia = [...listaOriginal];
   for (let i = copia.length - 1; i > 0; i--) {
@@ -102,7 +101,6 @@ function embaralharLista(listaOriginal) {
   return copia;
 }
 
-// Atualiza os textos de rodada, pontos e corações no cabeçalho
 function atualizarPlacar() {
   const numeroExibido = Math.min(indiceAtual + 1, LISTA_ANIMAIS.length);
   placarRodada.textContent = `Bloco: ${numeroExibido}/${LISTA_ANIMAIS.length}`;
@@ -110,13 +108,11 @@ function atualizarPlacar() {
   placarVidas.textContent = vidas > 0 ? `Vidas: ${"❤️".repeat(vidas)}` : "Vidas: 💔";
 }
 
-// Atualiza a posição horizontal e vertical do bloco na tela
 function desenharBloco() {
   blocoAtivo.style.left = `${colunaAtual * 25}%`;
   blocoAtivo.style.top = `${posicaoY}px`;
 }
 
-// Prepara o próximo animal no topo da arena
 function carregarProximoBloco() {
   if (indiceAtual >= animaisDaPartida.length || vidas <= 0) {
     finalizarPartida();
@@ -131,10 +127,7 @@ function carregarProximoBloco() {
 
   atualizarPlacar();
   desenharBloco();
-}
-
-// Verifica se o jogador acertou ou errou quando o bloco chega na base
-function verificarEncaixe() {
+}function verificarEncaixe() {
   const animalAtual = animaisDaPartida[indiceAtual];
   const grupoEscolhido = GRUPOS_COLUNAS[colunaAtual];
 
@@ -158,7 +151,6 @@ function verificarEncaixe() {
   }
 }
 
-// Loop principal de animação da queda do bloco
 function loopJogo(timestamp) {
   if (!jogoRodando) return;
 
@@ -169,7 +161,6 @@ function loopJogo(timestamp) {
   const deltaSegundos = (timestamp - ultimoQuadro) / 1000;
   ultimoQuadro = timestamp;
 
-  // A velocidade base aumenta a cada rodada para deixar o jogo mais difícil
   const velocidadeBase = 52 + indiceAtual * 9;
   const velocidadeAtual = acelerando ? 320 : velocidadeBase;
 
@@ -188,7 +179,6 @@ function loopJogo(timestamp) {
   }
 }
 
-// Inicia ou reinicia o jogo
 function iniciarPartida() {
   animaisDaPartida = embaralharLista(LISTA_ANIMAIS);
   indiceAtual = 0;
@@ -212,7 +202,6 @@ function iniciarPartida() {
   idAnimacao = requestAnimationFrame(loopJogo);
 }
 
-// Encerra o jogo e envia o resultado ao portal
 function finalizarPartida() {
   jogoRodando = false;
   if (idAnimacao) {
@@ -239,7 +228,6 @@ function finalizarPartida() {
   telaFim.hidden = false;
   notificarAlturaPortal();
 
-  // Contrato com o portal: informa término da partida e pontuação
   window.parent.postMessage(
     {
       type: "vrgame:finish",
@@ -252,7 +240,6 @@ function finalizarPartida() {
   );
 }
 
-// Movimenta o bloco uma coluna para a esquerda ou direita
 function moverHorizontal(direcao) {
   if (!jogoRodando) return;
   const novaColuna = colunaAtual + direcao;
@@ -262,7 +249,6 @@ function moverHorizontal(direcao) {
   }
 }
 
-// Alterna entre tema escuro e tema claro
 function alternarTema(temaForcado) {
   const atual = document.documentElement.getAttribute("data-theme");
   const proximo = temaForcado || (atual === "light" ? "dark" : "light");
@@ -273,13 +259,11 @@ function alternarTema(temaForcado) {
   }
 }
 
-// Envia a altura atual do documento para o portal ajustar o quadro
 function notificarAlturaPortal() {
   const altura = document.documentElement.scrollHeight;
   window.parent.postMessage({ type: "vrgame:resize", height: altura }, "*");
 }
 
-// Eventos dos botões da tela
 document.getElementById("botao-iniciar").addEventListener("click", iniciarPartida);
 document.getElementById("botao-reiniciar").addEventListener("click", iniciarPartida);
 document.getElementById("botao-tema").addEventListener("click", () => alternarTema());
@@ -298,7 +282,6 @@ btnDescer.addEventListener("pointerleave", () => {
   acelerando = false;
 });
 
-// Controles pelo teclado (setas ou teclas A, D, S)
 window.addEventListener("keydown", (evento) => {
   if (!jogoRodando) return;
 
@@ -320,7 +303,6 @@ window.addEventListener("keyup", (evento) => {
   }
 });
 
-// Escuta mensagens enviadas pelo portal (tema e tela cheia)
 window.addEventListener("message", (evento) => {
   const dados = evento.data;
   if (!dados || typeof dados !== "object") return;
@@ -338,7 +320,6 @@ window.addEventListener("message", (evento) => {
   }
 });
 
-// Notifica redimensionamento e avisa o portal que o jogo carregou
 window.addEventListener("resize", notificarAlturaPortal);
 
 window.addEventListener("load", () => {
